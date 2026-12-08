@@ -33,7 +33,7 @@ export class WordPressRestApi {
     public pluginRestGet(path: string, onLoad: (response: IRestResponse<any>) => void): XMLHttpRequest {
         return this.makeApiRequest(
             'GET',
-            `${REST_OPTIONS.base}${REST_OPTIONS.disqusBase}${path}`,
+            this.buildPluginRestUrl(path),
             null,
             (xhr: Event) => {
                 this.handleResponse((xhr.target as XMLHttpRequest).responseText, onLoad);
@@ -48,7 +48,7 @@ export class WordPressRestApi {
     ): XMLHttpRequest {
         return this.makeApiRequest(
             'POST',
-            `${REST_OPTIONS.base}${REST_OPTIONS.disqusBase}${path}`,
+            this.buildPluginRestUrl(path),
             data && JSON.stringify(data),
             (xhr: Event) => {
                 this.handleResponse((xhr.target as XMLHttpRequest).responseText, onLoad);
@@ -62,7 +62,7 @@ export class WordPressRestApi {
     ): Promise <void> {
         return this.makeApiPromise(
             'POST',
-            `${REST_OPTIONS.base}${REST_OPTIONS.disqusBase}${path}`,
+            this.buildPluginRestUrl(path),
             data && JSON.stringify(data),
             (xhr: Event) => {
                 this.handleResponse((xhr.target as XMLHttpRequest).responseText, onLoad);
@@ -76,6 +76,18 @@ export class WordPressRestApi {
             null, (xhr: Event) => {
             this.handleResponse((xhr.target as XMLHttpRequest).responseText, onLoad);
         });
+    }
+
+    /**
+     * Builds a plugin REST URL. With plain permalinks, rest_url() already contains `?rest_route=`,
+     * so any query string in `path` must use `&` instead of a second `?`.
+     */
+    private buildPluginRestUrl(path: string): string {
+        const base = `${REST_OPTIONS.base}${REST_OPTIONS.disqusBase}`;
+        if (base.indexOf('?') === -1 || path.indexOf('?') === -1) {
+            return `${base}${path}`;
+        }
+        return `${base}${path.replace('?', '&')}`;
     }
 
     private makeApiRequest(

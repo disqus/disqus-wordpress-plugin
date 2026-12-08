@@ -127,6 +127,7 @@ class Disqus_Admin {
             'adminUrls' => array(
                 'disqus' => get_admin_url( null, 'admin.php?page=disqus' ),
                 'editComments' => get_admin_url( null, 'edit-comments.php' ),
+                'permalinks' => get_admin_url( null, 'options-permalink.php' ),
             ),
             'permissions' => array(
                 'canManageSettings' => current_user_can( 'manage_options' ),
@@ -137,6 +138,9 @@ class Disqus_Admin {
                 'allPlugins' => get_plugins(),
                 'phpVersion' => phpversion(),
                 'wordpressVersion' => $wp_version,
+                'siteUrl' => untrailingslashit( home_url() ),
+                'prettyPermalinks' => Disqus_Boards::has_pretty_permalinks(),
+                'boardsRouterMode' => Disqus_Boards::router_mode(),
             ),
         );
 
