@@ -222,17 +222,17 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 	}
 
 	public function test_router_mode_follows_permalink_structure() {
-		update_option( 'permalink_structure', '' );
+		$this->set_permalink_structure( '' );
 		$this->assertFalse( Disqus_Boards::has_pretty_permalinks() );
 		$this->assertEquals( 'hash', Disqus_Boards::router_mode() );
 
-		update_option( 'permalink_structure', '/%postname%/' );
+		$this->set_permalink_structure( '/%postname%/' );
 		$this->assertTrue( Disqus_Boards::has_pretty_permalinks() );
 		$this->assertEquals( 'history', Disqus_Boards::router_mode() );
 	}
 
 	public function test_register_rewrite_rules_skipped_with_plain_permalinks() {
-		update_option( 'permalink_structure', '' );
+		$this->set_permalink_structure( '' );
 		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
 		$this->assertFalse( is_wp_error( $page_id ) );
 
@@ -252,15 +252,11 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 	}
 
 	public function test_register_rewrite_rules_adds_rule_for_slug() {
-		update_option( 'permalink_structure', '/%postname%/' );
+		// Must sync $wp_rewrite (update_option alone leaves rewrite_rules empty in tests).
+		$this->set_permalink_structure( '/%postname%/' );
 		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
 		$this->assertFalse( is_wp_error( $page_id ) );
 
-		Disqus_Boards::register_rewrite_rules();
-
-		$rules = get_option( 'rewrite_rules' );
-		// Fresh register_rewrite_rules only calls add_rewrite_rule; rules land after flush.
-		// Ensure flush populates a matching rule.
 		Disqus_Boards::flush_rewrite_rules();
 		$rules = get_option( 'rewrite_rules' );
 
@@ -277,7 +273,7 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 	}
 
 	public function test_register_rewrite_rules_adds_rule_for_nested_path() {
-		update_option( 'permalink_structure', '/%postname%/' );
+		$this->set_permalink_structure( '/%postname%/' );
 		$page_id = Disqus_Boards::ensure_page( 'community/boards', 'boards-example' );
 		$this->assertFalse( is_wp_error( $page_id ) );
 
