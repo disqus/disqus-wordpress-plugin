@@ -1,7 +1,6 @@
 import * as React from 'react';
-import * as ReactRedux from 'react-redux';
-import * as Redux from 'redux';
 import AdvancedConfigContainer from '../containers/AdvancedConfigContainer';
+import BoardsConfigContainer from '../containers/BoardsConfigContainer';
 import ExportCommentsContainer from '../containers/ExportCommentsContainer';
 import InstallContainer from '../containers/InstallContainer';
 import ManualSyncContainer from '../containers/ManualSyncContainer';
@@ -9,8 +8,7 @@ import SiteConfigContainer from '../containers/SiteConfigContainer';
 import SSOConfigContainer from '../containers/SSOConfigContainer';
 import SupportDiagnosticsContainer from '../containers/SupportDiagnosticsContainer';
 import SyncConfigContainer from '../containers/SyncConfigContainer';
-import { IAdminState } from '../reducers/AdminState';
-import { getForumAdminUrl, getWordpressAdminUrl } from '../utils';
+import { AdminProduct, getAdminProduct, getForumAdminUrl, getWordpressAdminUrl } from '../utils';
 import { IFormProps } from './FormProps';
 import HelpResources from './HelpResources';
 import SupportLinks from './SupportLinks';
@@ -57,8 +55,16 @@ const getSyncContainer = (props: IFormProps) => {
     );
 };
 
-const getActiveTab = (props: IFormProps) => (
-    props.data.activeTab || (props.data.adminOptions.disqus_installed ? 'siteConfiguration' : 'install')
+const getActiveTab = (props: IFormProps) => {
+    const tab = props.data.activeTab;
+    if (!tab || tab === 'comments') {
+        return props.data.adminOptions.disqus_installed ? 'siteConfiguration' : 'install';
+    }
+    return tab;
+};
+
+const getActiveProductFromProps = (props: IFormProps): AdminProduct => (
+    getAdminProduct(props.data.activeTab)
 );
 
 const getExportContainer = (props: IFormProps) => {
@@ -83,7 +89,17 @@ const getTabClassName = (props: IFormProps, id: string) => {
     return `nav-tab${activeTab === id ? ' nav-tab-active' : ''}`;
 };
 
-const AdminTabBar = (props: IFormProps) => (
+const isBoardsConfigured = (props: IFormProps): boolean => {
+    const options = props.data.adminOptions;
+    return Boolean(
+        options.disqus_boards_shortname &&
+        options.disqus_boards_url &&
+        options.disqus_boards_page_id &&
+        props.data.boardsJsAccessible === true,
+    );
+};
+
+const CommentsTabBar = (props: IFormProps) => (
     <div className='nav-tab-wrapper'>
         <a href='#install' className={getTabClassName(props, 'install')}>
             {props.data.adminOptions.disqus_installed ? __('Reinstall') : __('Install')}
@@ -107,7 +123,7 @@ const AdminTabBar = (props: IFormProps) => (
 );
 
 /* tslint:disable:max-line-length */
-const getActiveTabView = (props: IFormProps) => {
+const getCommentsTabView = (props: IFormProps) => {
     const activeTab = getActiveTab(props);
     switch (activeTab) {
     case 'syncing':
@@ -229,12 +245,43 @@ const getActiveTabView = (props: IFormProps) => {
     }
 };
 
+const getBoardsProductView = () => (
+    <div>
+        <h3>
+            {__('Boards Configuration')}
+        </h3>
+        <p className='description'>
+            {__('Install Disqus Boards on your site by saving a shortname and page path.')}
+        </p>
+        <BoardsConfigContainer />
+    </div>
+);
+
+const getProductView = (props: IFormProps) => {
+    if (getActiveProductFromProps(props) === 'boards') {
+        return getBoardsProductView();
+    }
+
+    return (
+        <div>
+            <CommentsTabBar {...props} />
+            {getCommentsTabView(props)}
+        </div>
+    );
+};
+
 const Admin = (props: IFormProps) => (
     <div>
         <WhatsNew wordpressVersion={props.data.config.site.wordpressVersion} />
-        {props.data.adminOptions.disqus_installed ? <WelcomePanel shortname={props.data.adminOptions.disqus_forum_url} /> : null}
-        <AdminTabBar {...props} />
-        {getActiveTabView(props)}
+        {props.data.adminOptions.disqus_installed ? (
+            <WelcomePanel
+                shortname={props.data.adminOptions.disqus_forum_url}
+                activeProduct={getActiveProductFromProps(props)}
+                boardsShortname={props.data.adminOptions.disqus_boards_shortname}
+                boardsConfigured={isBoardsConfigured(props)}
+            />
+        ) : null}
+        {getProductView(props)}
     </div>
 );
 /* tslint:enable:max-line-length */

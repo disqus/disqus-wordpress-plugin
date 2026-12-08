@@ -30,6 +30,7 @@ class Disqus_Deactivator {
 	 */
 	public static function deactivate() {
 		// TODO: Call Disqus to disable syncing webhooks?
+		flush_rewrite_rules( false );
 	}
 
 }

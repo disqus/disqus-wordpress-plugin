@@ -164,6 +164,21 @@ class Disqus_Rest_Api {
                 'permission_callback' => array( $this, 'rest_admin_only_permission_callback' ),
             ),
         ) );
+
+        register_rest_route( Disqus_Rest_Api::REST_NAMESPACE, 'boards/probe', array(
+            array(
+                'methods' => 'GET',
+                'callback' => array( $this, 'rest_boards_probe' ),
+                'permission_callback' => array( $this, 'rest_admin_only_permission_callback' ),
+                'args' => array(
+                    'shortname' => array(
+                        'required' => true,
+                        'type' => 'string',
+                        'sanitize_callback' => 'sanitize_text_field',
+                    ),
+                ),
+            ),
+        ) );
     }
 
     /**
@@ -269,7 +284,31 @@ class Disqus_Rest_Api {
             }
         }
 
+        // Normalize Boards slug before persist.
+        if ( $should_update && isset( $new_settings['disqus_boards_url'] ) ) {
+            $new_settings['disqus_boards_url'] = Disqus_Boards::sanitize_slug( $new_settings['disqus_boards_url'] );
+        }
+
+        $previous_boards_slug    = get_option( 'disqus_boards_url', '' );
+        $previous_boards_page_id = absint( get_option( 'disqus_boards_page_id', 0 ) );
+
         $updated_settings = $this->get_or_update_settings( $new_settings );
+
+        if ( $should_update && Disqus_Boards::has_local_config() ) {
+            $boards_page = Disqus_Boards::ensure_page(
+                null,
+                null,
+                $previous_boards_slug,
+                $previous_boards_page_id
+            );
+            if ( is_wp_error( $boards_page ) ) {
+                return $this->rest_get_error( $boards_page->get_error_message(), 400 );
+            }
+            $updated_settings['disqus_boards_page_id'] = esc_attr( (string) $boards_page );
+            $updated_settings['disqus_boards_url'] = esc_attr( get_option( 'disqus_boards_url' ) );
+            $updated_settings['disqus_boards_shortname'] = esc_attr( get_option( 'disqus_boards_shortname' ) );
+            $updated_settings['disqus_boards_page_url'] = esc_url( Disqus_Boards::page_url( $boards_page ) );
+        }
 
         return $this->rest_get_response( $updated_settings );
     }
@@ -372,6 +411,19 @@ class Disqus_Rest_Api {
     }
 
     /**
+     * Endpoint callback for boards/probe. Checks boards.js and CORS allowlist readiness.
+     *
+     * @since    3.2
+     * @param    WP_REST_Request $request     The request object.
+     * @return   WP_REST_Response|WP_Error    The API response object.
+     */
+    public function rest_boards_probe( WP_REST_Request $request ) {
+        $shortname = strtolower( trim( (string) $request->get_param( 'shortname' ) ) );
+
+        return $this->rest_get_response( Disqus_Boards::probe_boards_status( $shortname ) );
+    }
+
+    /**
      * Returns the schema for the Disqus admin settings REST endpoint.
      *
      * @since     3.0
@@ -428,6 +480,26 @@ class Disqus_Rest_Api {
                 ),
                 'disqus_render_js' => array(
                     'description' => 'When true, the Disqus embed javascript is output directly into markup rather than being enqueued in a separate file.',
+                    'type' => 'boolean',
+                    'readonly' => false,
+                ),
+                'disqus_boards_shortname' => array(
+                    'description' => 'The Disqus Boards shortname for this site.',
+                    'type' => 'string',
+                    'readonly' => false,
+                ),
+                'disqus_boards_url' => array(
+                    'description' => 'The WordPress page path where Boards is installed (basePath). Supports nested paths like community/boards.',
+                    'type' => 'string',
+                    'readonly' => false,
+                ),
+                'disqus_boards_page_id' => array(
+                    'description' => 'The WordPress page ID bound to Boards (set by the plugin).',
+                    'type' => 'string',
+                    'readonly' => true,
+                ),
+                'disqus_boards_enabled' => array(
+                    'description' => 'When true, the Boards embed is output on the configured Boards page.',
                     'type' => 'boolean',
                     'readonly' => false,
                 ),
@@ -498,8 +570,17 @@ class Disqus_Rest_Api {
             }
         }
 
+        // Boards embed defaults to enabled when the option has never been set.
+        if ( null === $settings['disqus_boards_enabled'] ) {
+            $settings['disqus_boards_enabled'] = '1';
+        }
+
         // Add additional non-database options here.
         $settings['disqus_installed'] = isset( $settings['disqus_forum_url'] ) && trim( $settings['disqus_forum_url'] ) !== '';
+
+        // Public URL for the bound Boards page (respects plain vs pretty permalinks).
+        $boards_page_url = Disqus_Boards::page_url( absint( $settings['disqus_boards_page_id'] ) );
+        $settings['disqus_boards_page_url'] = $boards_page_url ? esc_url( $boards_page_url ) : null;
 
         return $settings;
     }

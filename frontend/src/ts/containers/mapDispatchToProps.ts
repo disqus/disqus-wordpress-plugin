@@ -14,7 +14,7 @@ import { IAdminOptions } from '../reducers/AdminOptions';
 import {
     InstallationState,
 } from '../reducers/AdminState';
-import { createRandomToken } from '../utils';
+import { createRandomToken, probeBoardsStatus } from '../utils';
 import WordPressCommentExporter from '../WordPressCommentExporter';
 import {
     IRestResponse,
@@ -31,6 +31,9 @@ const UPDATABLE_FIELDS: string[] = [
     'disqus_sso_enabled',
     'disqus_sync_token',
     'disqus_render_js',
+    'disqus_boards_shortname',
+    'disqus_boards_url',
+    'disqus_boards_enabled',
 ];
 
 const valueFromInput = (element: HTMLInputElement): string => {
@@ -254,6 +257,79 @@ const mapDispatchToProps = (dispatch: Redux.Dispatch<Redux.Action>) => {
                     dispatch(toggleValueAction('isSiteFormLocked'));
                 },
             );
+        },
+        onSubmitBoardsForm: (event: React.SyntheticEvent<HTMLFormElement>) => {
+            event.preventDefault();
+
+            const shortnameInput = event.currentTarget.elements.namedItem('disqus_boards_shortname') as HTMLInputElement;
+            const urlInput = event.currentTarget.elements.namedItem('disqus_boards_url') as HTMLInputElement;
+            const enabledInput = event.currentTarget.elements.namedItem('disqus_boards_enabled') as HTMLInputElement;
+            const shortname = shortnameInput ? valueFromInput(shortnameInput).trim() : '';
+            const boardsUrl = urlInput ? valueFromInput(urlInput).trim() : '';
+            // Checkbox is labeled "Disable Boards"; invert to the stored enabled flag.
+            const boardsDisabled = enabledInput ? valueFromInput(enabledInput) === '1' : false;
+            const boardsEnabled = boardsDisabled ? '' : '1';
+
+            if (!shortname || !boardsUrl) {
+                dispatch(setMessageAction({
+                    onDismiss: handleClearMessage,
+                    text: __('Boards shortname and page path are required.'),
+                    type: 'error',
+                }));
+                return;
+            }
+
+            const fields = {
+                disqus_boards_shortname: shortname,
+                disqus_boards_url: boardsUrl,
+                disqus_boards_enabled: boardsEnabled,
+            };
+
+            dispatch(setValueAction('isBoardsProbeRunning', true));
+
+            WordPressRestApi.instance.pluginRestPost(
+                'settings',
+                fields,
+                (response: IRestResponse<IAdminOptions>): void => {
+                    if (!response) {
+                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        return;
+                    }
+
+                    if (response.code !== 'OK') {
+                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        dispatch(setMessageAction({
+                            onDismiss: handleClearMessage,
+                            text: response.message,
+                            type: 'error',
+                        }));
+                        return;
+                    }
+
+                    dispatch(updateAdminOptionsAction(response.data));
+
+                    probeBoardsStatus(shortname).then((result) => {
+                        dispatch(setValueAction('boardsJsAccessible', result.accessible));
+                        // Only surface CORS when the site API was reachable enough to verify it.
+                        const corsAllowed = result.corsChecked ? result.corsAllowed : null;
+                        dispatch(setValueAction('boardsCorsAllowed', corsAllowed));
+                        dispatch(setValueAction('boardsSiteOrigin', result.origin || null));
+                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        dispatch(setMessageAction(null));
+                        dispatch(setValueAction('isBoardsFormLocked', true));
+                    });
+                },
+            );
+        },
+        onUseCommentsShortnameForBoards: (
+            shortname: string,
+            event: React.SyntheticEvent<HTMLButtonElement>,
+        ) => {
+            event.preventDefault();
+            const value = (shortname || '').trim();
+            if (value) {
+                dispatch(updateLocalOptionAction('disqus_boards_shortname', value));
+            }
         },
         onSubmitSyncConfigForm: (event: React.SyntheticEvent<HTMLFormElement>): void => {
             event.preventDefault();

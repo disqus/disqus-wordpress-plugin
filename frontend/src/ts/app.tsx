@@ -16,6 +16,7 @@ import adminApp from './reducers/adminApp';
 import { IAdminOptions } from './reducers/AdminOptions';
 import AdminState, { InstallationState } from './reducers/AdminState';
 import { ISyncStatus } from './reducers/SyncStatus';
+import { probeBoardsStatus } from './utils';
 import { IRestResponse, WordPressRestApi } from './WordPressRestApi';
 
 const store = Redux.createStore<AdminState>(adminApp);
@@ -77,6 +78,18 @@ ReactDOM.render(
 
             if (response.data.disqus_installed)
                 store.dispatch(changeInstallStateAction(InstallationState.installed));
+
+            if (response.data.disqus_boards_shortname) {
+                store.dispatch(setValueAction('isBoardsProbeRunning', true));
+                probeBoardsStatus(response.data.disqus_boards_shortname).then((result) => {
+                    store.dispatch(setValueAction('boardsJsAccessible', result.accessible));
+                    // Only surface CORS when the site API was reachable enough to verify it.
+                    const corsAllowed = result.corsChecked ? result.corsAllowed : null;
+                    store.dispatch(setValueAction('boardsCorsAllowed', corsAllowed));
+                    store.dispatch(setValueAction('boardsSiteOrigin', result.origin || null));
+                    store.dispatch(setValueAction('isBoardsProbeRunning', false));
+                });
+            }
         });
 
         // Fetch the sync status

@@ -31,6 +31,9 @@ export interface IWordpressSite {
     allPlugins: any;
     phpVersion: string;
     wordpressVersion: string;
+    siteUrl?: string;
+    prettyPermalinks?: boolean;
+    boardsRouterMode?: 'history' | 'hash' | string;
 }
 
 export interface IAdminConfigData {
@@ -88,9 +91,14 @@ export enum ExportLogStaus {
 export default class AdminState extends Record({
     activeTab: null,
     adminOptions: null,
+    boardsCorsAllowed: null,
+    boardsJsAccessible: null,
+    boardsSiteOrigin: null,
     config: null,
     exportLogs: null,
     installationState: InstallationState.none,
+    isBoardsFormLocked: true,
+    isBoardsProbeRunning: false,
     isExportRunning: false,
     isManualSyncRunning: false,
     isFetchingAdminOptions: false,
@@ -105,9 +113,14 @@ export default class AdminState extends Record({
 }) implements IAdminState {
     public activeTab: string;
     public adminOptions: AdminOptions;
+    public boardsCorsAllowed: boolean;
+    public boardsJsAccessible: boolean;
+    public boardsSiteOrigin: string;
     public config: IAdminConfigData;
     public exportLogs: Map<number, IExportPostLog>;
     public installationState: InstallationState;
+    public isBoardsFormLocked: boolean;
+    public isBoardsProbeRunning: boolean;
     public isExportRunning: boolean;
     public isManualSyncRunning: boolean;
     public isFetchingAdminOptions: boolean;

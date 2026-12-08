@@ -27,3 +27,8 @@ delete_option( 'disqus_sync_token' );
 delete_option( 'disqus_last_sync_message' );
 delete_option( 'disqus_render_js' );
 delete_option( 'disqus_manual_sync' ); // Legacy option.
+delete_option( 'disqus_boards_shortname' );
+delete_option( 'disqus_boards_url' );
+delete_option( 'disqus_boards_page_id' );
+delete_option( 'disqus_boards_enabled' );
+// Intentionally leave any Boards WordPress page and its content in place.
