@@ -143,4 +143,37 @@ class Test_Disqus_Public extends WP_UnitTestCase {
         $this->assertSame( ' ', $embed_vars['disqusIdentifier'] );
         $this->assertNull( $embed_vars['postId'] );
     }
+
+    /**
+     * When Disqus should not load, the comments_template filter must pass through
+     * the original path. Returning null triggers a PHP 8.1+ deprecation in core
+     * via file_exists( null ).
+     */
+    function test_dsq_comments_template_passes_through_when_cannot_load() {
+        $public   = new Disqus_Public( 'disqus', DISQUS_VERSION, '' );
+        $original = '/path/to/theme/comments.php';
+
+        $this->assertSame( $original, $public->dsq_comments_template( $original ) );
+    }
+
+    /**
+     * When Disqus can load on a singular post with comments open, replace the
+     * theme comments template with the plugin partial.
+     */
+    function test_dsq_comments_template_returns_plugin_template_when_can_load() {
+        global $post;
+
+        $public = new Disqus_Public( 'disqus', DISQUS_VERSION, 'example' );
+        $post   = $this->factory->post->create_and_get(
+            array(
+                'post_status'    => 'publish',
+                'comment_status' => 'open',
+            )
+        );
+        $this->go_to( get_permalink( $post ) );
+
+        $result = $public->dsq_comments_template( '/path/to/theme/comments.php' );
+
+        $this->assertStringContainsString( 'disqus-public-display.php', $result );
+    }
 }
