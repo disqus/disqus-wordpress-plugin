@@ -180,9 +180,10 @@ class Disqus_Public {
 	 * Returns the Disqus embed comments template
 	 *
 	 * @since     3.0
-	 * @return    string    The new comment text.
+	 * @param     string $comment_template Original WordPress comments template.
+	 * @return    string                   The comments template path to use.
 	 */
-	public function dsq_comments_template() {
+	public function dsq_comments_template( $comment_template ) {
 		global $post;
 
 		if ( $this->dsq_embed_can_load_for_post( $post ) ) {
@@ -192,6 +193,8 @@ class Disqus_Public {
 
 			return plugin_dir_path( dirname( __FILE__ ) ) . 'public/partials/disqus-public-display.php';
 		}
+
+		return $comment_template;
 	}
 
 	/**
