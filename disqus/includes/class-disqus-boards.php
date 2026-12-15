@@ -349,9 +349,17 @@ class Disqus_Boards {
 		update_option( 'disqus_boards_page_id', (string) $page->ID );
 
 		$binding_changed = ( $previous_slug !== $slug ) || ( $previous_page_id !== (int) $page->ID );
-		// History Mode rewrite rules only apply with pretty permalinks.
-		if ( $binding_changed && self::has_pretty_permalinks() ) {
-			self::flush_rewrite_rules();
+		if ( $binding_changed ) {
+			// Drop the prior catch-all (still in $wp_rewrite from init) before flush.
+			if ( '' !== $previous_slug && $previous_slug !== $slug ) {
+				self::unregister_rewrite_rules( $previous_slug );
+			}
+			if ( self::has_pretty_permalinks() ) {
+				self::flush_rewrite_rules();
+			} elseif ( '' !== $previous_slug ) {
+				// Pretty → plain mid-request, or leftover rules after a prior pretty bind.
+				flush_rewrite_rules( false );
+			}
 		}
 
 		return (int) $page->ID;
@@ -653,6 +661,18 @@ class Disqus_Boards {
 	}
 
 	/**
+	 * Rewrite pattern key for the Boards History Mode catch-all.
+	 * Must match register_rewrite_rules() / unregister_rewrite_rules().
+	 *
+	 * @since     3.2
+	 * @param     string $slug    Sanitized Boards path.
+	 * @return    string
+	 */
+	private static function boards_rewrite_pattern( $slug ) {
+		return '^' . preg_quote( $slug, '/' ) . '/.+?';
+	}
+
+	/**
 	 * Whether the persisted rewrite_rules option includes the Boards History Mode catch-all.
 	 *
 	 * @since     3.2
@@ -669,14 +689,7 @@ class Disqus_Boards {
 			return false;
 		}
 
-		$needle = $slug . '/';
-		foreach ( array_keys( $rules ) as $pattern ) {
-			if ( false !== strpos( $pattern, $needle ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return isset( $rules[ self::boards_rewrite_pattern( $slug ) ] );
 	}
 
 	/**
@@ -687,6 +700,12 @@ class Disqus_Boards {
 	 */
 	public static function on_permalink_structure_changed() {
 		if ( ! self::has_local_config() ) {
+			return;
+		}
+		if ( ! self::has_pretty_permalinks() ) {
+			// Pretty → plain: drop History Mode rules so flush does not re-persist them.
+			self::unregister_rewrite_rules();
+			flush_rewrite_rules( false );
 			return;
 		}
 		self::flush_rewrite_rules();
@@ -727,7 +746,7 @@ class Disqus_Boards {
 		}
 
 		add_rewrite_rule(
-			'^' . preg_quote( $slug, '/' ) . '/.+?',
+			self::boards_rewrite_pattern( $slug ),
 			'index.php?page_id=' . $page_id,
 			'top'
 		);
@@ -745,19 +764,24 @@ class Disqus_Boards {
 
 	/**
 	 * Removes the Boards History Mode catch-all from the in-memory rewrite map.
-	 * Call before flush_rewrite_rules() on plugin deactivation so the rule is not re-persisted.
+	 * Call before flush_rewrite_rules() on deactivation, slug change, or pretty → plain
+	 * so the rule is not re-persisted.
 	 *
 	 * @since    3.2
+	 * @param     string|null $slug    Path to unregister; defaults to the saved Boards URL.
 	 */
-	public static function unregister_rewrite_rules() {
+	public static function unregister_rewrite_rules( $slug = null ) {
 		global $wp_rewrite;
 
-		$slug = self::sanitize_slug( get_option( 'disqus_boards_url', '' ) );
+		if ( null === $slug ) {
+			$slug = get_option( 'disqus_boards_url', '' );
+		}
+		$slug = self::sanitize_slug( $slug );
 		if ( '' === $slug || ! ( $wp_rewrite instanceof WP_Rewrite ) ) {
 			return;
 		}
 
-		$pattern = '^' . preg_quote( $slug, '/' ) . '/.+?';
+		$pattern = self::boards_rewrite_pattern( $slug );
 		if ( isset( $wp_rewrite->extra_rules_top[ $pattern ] ) ) {
 			unset( $wp_rewrite->extra_rules_top[ $pattern ] );
 		}

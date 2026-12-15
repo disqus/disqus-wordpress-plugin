@@ -293,9 +293,13 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$rules = get_option( 'rewrite_rules' );
 
 		$this->assertIsArray( $rules );
+		$this->assertTrue(
+			Disqus_Boards::has_boards_rewrite_rule(),
+			'Nested paths must match the preg_quoted rewrite key.'
+		);
 		$matched = false;
 		foreach ( array_keys( $rules ) as $pattern ) {
-			if ( false !== strpos( $pattern, 'community/boards/' ) || false !== strpos( $pattern, 'community\/boards/' ) ) {
+			if ( false !== strpos( $pattern, 'community\/boards/' ) ) {
 				$matched = true;
 				$this->assertStringContainsString( 'page_id=' . $page_id, $rules[ $pattern ] );
 				break;
@@ -357,6 +361,54 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 			Disqus_Boards::has_boards_rewrite_rule(),
 			'Boards History Mode rules should not remain after deactivation flush.'
 		);
+	}
+
+	public function test_slug_change_drops_previous_rewrite_rule() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+
+		// Simulate init having already registered the old slug, then a path change save.
+		Disqus_Boards::register_rewrite_rules();
+		$new_page_id = Disqus_Boards::ensure_page( 'community/boards', 'boards-example', 'boards', $page_id );
+		$this->assertFalse( is_wp_error( $new_page_id ) );
+
+		$rules = get_option( 'rewrite_rules' );
+		$this->assertIsArray( $rules );
+		$this->assertArrayNotHasKey( '^boards/.+?', $rules, 'Previous slug catch-all should be removed.' );
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule(), 'New nested path rule should be present.' );
+	}
+
+	public function test_pretty_to_plain_removes_boards_rewrite_rule() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+
+		// Simulate Settings → Permalinks → Plain; init may still hold the old rule.
+		Disqus_Boards::register_rewrite_rules();
+		$this->set_permalink_structure( '' );
+		Disqus_Boards::on_permalink_structure_changed();
+
+		$this->assertFalse(
+			Disqus_Boards::has_boards_rewrite_rule(),
+			'History Mode rules should not remain after switching to plain permalinks.'
+		);
+	}
+
+	public function test_maybe_repair_noop_when_nested_path_rule_present() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'community/boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+
+		$before = get_option( 'rewrite_rules' );
+		Disqus_Boards::maybe_repair_rewrite_rules();
+		$this->assertSame( $before, get_option( 'rewrite_rules' ), 'Repair must not flush when nested rule already exists.' );
 	}
 
 	public function test_probe_boards_js_requires_http_200_and_non_empty_body() {
