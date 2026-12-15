@@ -405,4 +405,32 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$page = get_post( (int) $data['data']['disqus_boards_page_id'] );
 		$this->assertTrue( Disqus_Boards::content_has_shortcode( $page->post_content ) );
 	}
+
+	public function test_rest_settings_does_not_persist_boards_when_page_bind_fails() {
+		$admin_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin_id );
+
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server();
+		do_action( 'rest_api_init' );
+
+		// Force page creation to fail after shortname/URL would previously have been saved.
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$request = new WP_REST_Request( 'POST', DISQUS_REST_NAMESPACE . '/settings' );
+		$request->set_body_params(
+			array(
+				'disqus_boards_shortname' => 'boards-should-not-save',
+				'disqus_boards_url'       => 'boards-fail-bind',
+			)
+		);
+
+		$response = $wp_rest_server->dispatch( $request );
+		remove_filter( 'wp_insert_post_empty_content', '__return_true' );
+
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertFalse( (bool) get_option( 'disqus_boards_shortname', false ) );
+		$this->assertFalse( (bool) get_option( 'disqus_boards_url', false ) );
+		$this->assertFalse( (bool) get_option( 'disqus_boards_page_id', false ) );
+	}
 }

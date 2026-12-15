@@ -284,30 +284,46 @@ class Disqus_Rest_Api {
             }
         }
 
-        // Normalize Boards slug before persist.
-        if ( $should_update && isset( $new_settings['disqus_boards_url'] ) ) {
-            $new_settings['disqus_boards_url'] = Disqus_Boards::sanitize_slug( $new_settings['disqus_boards_url'] );
-        }
-
         $previous_boards_slug    = get_option( 'disqus_boards_url', '' );
         $previous_boards_page_id = absint( get_option( 'disqus_boards_page_id', 0 ) );
 
-        $updated_settings = $this->get_or_update_settings( $new_settings );
+        // Bind the Boards page before persisting shortname/URL so a failed bind
+        // does not leave half-saved Boards options from get_or_update_settings().
+        $pending_boards = null;
+        if ( $should_update && ( isset( $new_settings['disqus_boards_shortname'] ) || isset( $new_settings['disqus_boards_url'] ) ) ) {
+            if ( isset( $new_settings['disqus_boards_url'] ) ) {
+                $new_settings['disqus_boards_url'] = Disqus_Boards::sanitize_slug( $new_settings['disqus_boards_url'] );
+            }
 
-        if ( $should_update && Disqus_Boards::has_local_config() ) {
+            $pending_boards = array(
+                'shortname' => isset( $new_settings['disqus_boards_shortname'] )
+                    ? $new_settings['disqus_boards_shortname']
+                    : get_option( 'disqus_boards_shortname', '' ),
+                'url'       => isset( $new_settings['disqus_boards_url'] )
+                    ? $new_settings['disqus_boards_url']
+                    : get_option( 'disqus_boards_url', '' ),
+            );
+
+            unset( $new_settings['disqus_boards_shortname'], $new_settings['disqus_boards_url'] );
+
             $boards_page = Disqus_Boards::ensure_page(
-                null,
-                null,
+                $pending_boards['url'],
+                $pending_boards['shortname'],
                 $previous_boards_slug,
                 $previous_boards_page_id
             );
             if ( is_wp_error( $boards_page ) ) {
                 return $this->rest_get_error( $boards_page->get_error_message(), 400 );
             }
-            $updated_settings['disqus_boards_page_id'] = esc_attr( (string) $boards_page );
+        }
+
+        $updated_settings = $this->get_or_update_settings( $new_settings );
+
+        if ( null !== $pending_boards ) {
+            $updated_settings['disqus_boards_page_id'] = esc_attr( (string) get_option( 'disqus_boards_page_id' ) );
             $updated_settings['disqus_boards_url'] = esc_attr( get_option( 'disqus_boards_url' ) );
             $updated_settings['disqus_boards_shortname'] = esc_attr( get_option( 'disqus_boards_shortname' ) );
-            $updated_settings['disqus_boards_page_url'] = esc_url( Disqus_Boards::page_url( $boards_page ) );
+            $updated_settings['disqus_boards_page_url'] = esc_url( Disqus_Boards::page_url() );
         }
 
         return $this->rest_get_response( $updated_settings );
