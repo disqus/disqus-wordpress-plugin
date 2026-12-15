@@ -341,6 +341,24 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
 	}
 
+	public function test_unregister_rewrite_rules_removes_boards_rule_before_flush() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+
+		Disqus_Boards::flush_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+
+		// Simulates deactivation: remove from $wp_rewrite then flush without re-registering.
+		Disqus_Boards::unregister_rewrite_rules();
+		flush_rewrite_rules( false );
+
+		$this->assertFalse(
+			Disqus_Boards::has_boards_rewrite_rule(),
+			'Boards History Mode rules should not remain after deactivation flush.'
+		);
+	}
+
 	public function test_probe_boards_js_requires_http_200_and_non_empty_body() {
 		$filter = function( $preempt, $args, $url ) {
 			$this->assertStringContainsString( 'ctang.disqus.com/boards.js', $url );

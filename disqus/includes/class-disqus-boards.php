@@ -742,4 +742,24 @@ class Disqus_Boards {
 		self::register_rewrite_rules();
 		flush_rewrite_rules( false );
 	}
+
+	/**
+	 * Removes the Boards History Mode catch-all from the in-memory rewrite map.
+	 * Call before flush_rewrite_rules() on plugin deactivation so the rule is not re-persisted.
+	 *
+	 * @since    3.2
+	 */
+	public static function unregister_rewrite_rules() {
+		global $wp_rewrite;
+
+		$slug = self::sanitize_slug( get_option( 'disqus_boards_url', '' ) );
+		if ( '' === $slug || ! ( $wp_rewrite instanceof WP_Rewrite ) ) {
+			return;
+		}
+
+		$pattern = '^' . preg_quote( $slug, '/' ) . '/.+?';
+		if ( isset( $wp_rewrite->extra_rules_top[ $pattern ] ) ) {
+			unset( $wp_rewrite->extra_rules_top[ $pattern ] );
+		}
+	}
 }
