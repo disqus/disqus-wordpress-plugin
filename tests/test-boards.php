@@ -494,7 +494,23 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		Disqus_Boards::maybe_repair_rewrite_rules();
 		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
 		$repaired = get_option( 'rewrite_rules' );
-		$this->assertStringContainsString( 'page_id=' . $page_id, $repaired[ $pattern ] );
+		$this->assertSame( 'index.php?page_id=' . $page_id, $repaired[ $pattern ] );
+	}
+
+	public function test_has_boards_rewrite_rule_rejects_page_id_prefix_match() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+
+		$pattern = '^boards/.+?';
+		$rules   = get_option( 'rewrite_rules' );
+		$this->assertIsArray( $rules );
+
+		// e.g. current page_id=10 must not match a stale page_id=100 rule.
+		$rules[ $pattern ] = 'index.php?page_id=' . $page_id . '0';
+		update_option( 'rewrite_rules', $rules );
+		$this->assertFalse( Disqus_Boards::has_boards_rewrite_rule() );
 	}
 
 	public function test_probe_boards_js_requires_http_200_and_non_empty_body() {

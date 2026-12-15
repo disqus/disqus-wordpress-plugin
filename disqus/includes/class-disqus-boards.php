@@ -766,8 +766,8 @@ class Disqus_Boards {
 			return false;
 		}
 
-		// Pattern alone is not enough — stale page_id queries must trigger repair.
-		return false !== strpos( $rules[ $pattern ], 'page_id=' . $page_id );
+		// Exact match — strpos('page_id=10') would false-positive on page_id=100.
+		return 'index.php?page_id=' . $page_id === $rules[ $pattern ];
 	}
 
 	/**
