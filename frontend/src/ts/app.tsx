@@ -82,9 +82,10 @@ ReactDOM.render(
             if (response.data.disqus_boards_shortname) {
                 store.dispatch(setValueAction('isBoardsProbeRunning', true));
                 probeBoardsStatus(response.data.disqus_boards_shortname).then((result) => {
-                    store.dispatch(setValueAction('boardsJsAccessible', result.accessible));
-                    // Only surface CORS when the site API was reachable enough to verify it.
+                    // Only surface definitive probe results; unchecked stays null.
+                    const accessible = result.jsChecked ? result.accessible : null;
                     const corsAllowed = result.corsChecked ? result.corsAllowed : null;
+                    store.dispatch(setValueAction('boardsJsAccessible', accessible));
                     store.dispatch(setValueAction('boardsCorsAllowed', corsAllowed));
                     store.dispatch(setValueAction('boardsSiteOrigin', result.origin || null));
                     store.dispatch(setValueAction('isBoardsProbeRunning', false));

@@ -528,7 +528,9 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 			);
 		};
 		add_filter( 'pre_http_request', $filter, 10, 3 );
-		$this->assertFalse( Disqus_Boards::probe_boards_js( 'ctang' ) );
+		$result_204 = Disqus_Boards::probe_boards_js( 'ctang' );
+		$this->assertTrue( $result_204['checked'] );
+		$this->assertFalse( $result_204['accessible'] );
 		remove_filter( 'pre_http_request', $filter, 10 );
 
 		$filter_ok = function( $preempt, $args, $url ) {
@@ -544,10 +546,43 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 			);
 		};
 		add_filter( 'pre_http_request', $filter_ok, 10, 3 );
-		$this->assertTrue( Disqus_Boards::probe_boards_js( 'boards-ok' ) );
+		$result_ok = Disqus_Boards::probe_boards_js( 'boards-ok' );
+		$this->assertTrue( $result_ok['checked'] );
+		$this->assertTrue( $result_ok['accessible'] );
 		remove_filter( 'pre_http_request', $filter_ok, 10 );
 
-		$this->assertFalse( Disqus_Boards::probe_boards_js( '' ) );
+		$result_empty = Disqus_Boards::probe_boards_js( '' );
+		$this->assertFalse( $result_empty['checked'] );
+		$this->assertFalse( $result_empty['accessible'] );
+	}
+
+	public function test_probe_boards_js_transport_error_is_unchecked() {
+		$filter = function() {
+			return new WP_Error( 'http_request_failed', 'Connection timed out' );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 3 );
+		$result = Disqus_Boards::probe_boards_js( 'boards-timeout' );
+		$this->assertFalse( $result['checked'] );
+		$this->assertFalse( $result['accessible'] );
+		remove_filter( 'pre_http_request', $filter, 10 );
+	}
+
+	public function test_probe_boards_status_includes_js_checked() {
+		$filter = function( $preempt, $args, $url ) {
+			if ( false !== strpos( $url, 'boards.js' ) ) {
+				return new WP_Error( 'http_request_failed', 'Connection timed out' );
+			}
+			if ( false !== strpos( $url, 'boards.services.disqus.com' ) ) {
+				return new WP_Error( 'http_request_failed', 'Connection timed out' );
+			}
+			return $preempt;
+		};
+		add_filter( 'pre_http_request', $filter, 10, 3 );
+		$status = Disqus_Boards::probe_boards_status( 'boards-timeout' );
+		$this->assertFalse( $status['jsChecked'] );
+		$this->assertFalse( $status['accessible'] );
+		$this->assertFalse( $status['corsChecked'] );
+		remove_filter( 'pre_http_request', $filter, 10 );
 	}
 
 	public function test_rest_settings_binds_boards_page() {

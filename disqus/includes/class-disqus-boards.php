@@ -165,15 +165,25 @@ class Disqus_Boards {
 	 *
 	 * Shortnames without Boards often return HTTP 204 with an empty body, which
 	 * still fires script.onload in browsers — so we require HTTP 200 + non-empty JS.
+	 * Transport failures leave checked=false so the admin UI does not treat them as
+	 * a definitive "not provisioned" result.
 	 *
 	 * @since     3.2
 	 * @param     string $shortname    Disqus shortname to probe.
-	 * @return    boolean
+	 * @return    array{
+	 *     accessible: boolean,
+	 *     checked: boolean
+	 * }
 	 */
 	public static function probe_boards_js( $shortname ) {
+		$result = array(
+			'accessible' => false,
+			'checked'    => false,
+		);
+
 		$shortname = strtolower( trim( (string) $shortname ) );
 		if ( '' === $shortname ) {
-			return false;
+			return $result;
 		}
 
 		$url      = 'https://' . $shortname . '.disqus.com/boards.js';
@@ -189,17 +199,16 @@ class Disqus_Boards {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			return false;
+			return $result;
 		}
 
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		$body = (string) wp_remote_retrieve_body( $response );
+		// Any HTTP response means we could verify (including 204 / empty).
+		$result['checked']    = true;
+		$code                 = (int) wp_remote_retrieve_response_code( $response );
+		$body                 = (string) wp_remote_retrieve_body( $response );
+		$result['accessible'] = ( 200 === $code && '' !== trim( $body ) );
 
-		if ( 200 !== $code ) {
-			return false;
-		}
-
-		return '' !== trim( $body );
+		return $result;
 	}
 
 	/**
@@ -289,10 +298,12 @@ class Disqus_Boards {
 	 */
 	public static function probe_boards_status( $shortname ) {
 		$shortname = strtolower( trim( (string) $shortname ) );
+		$js        = self::probe_boards_js( $shortname );
 		$cors      = self::probe_cors_allowed( $shortname );
 
 		return array(
-			'accessible'  => self::probe_boards_js( $shortname ),
+			'accessible'  => $js['accessible'],
+			'jsChecked'   => $js['checked'],
 			'corsAllowed' => $cors['allowed'],
 			'corsChecked' => $cors['checked'],
 			'origin'      => $cors['origin'],

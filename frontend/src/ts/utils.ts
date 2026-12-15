@@ -33,6 +33,7 @@ export function getBoardsAdminUrl(shortname: string, path: string = ''): string 
 
 export interface IBoardsProbeResult {
     accessible: boolean;
+    jsChecked: boolean;
     corsAllowed: boolean;
     corsChecked: boolean;
     origin: string;
@@ -41,11 +42,13 @@ export interface IBoardsProbeResult {
 /**
  * Probes Boards readiness for a shortname (boards.js payload + CORS allowlist).
  * Uses the plugin REST endpoint so checks run server-side.
+ * Always settles (including XHR error/abort) so callers can clear loading state.
  */
 export function probeBoardsStatus(shortname: string): Promise<IBoardsProbeResult> {
     const clean = (shortname || '').trim().toLowerCase();
     const emptyResult: IBoardsProbeResult = {
         accessible: false,
+        jsChecked: false,
         corsAllowed: false,
         corsChecked: false,
         origin: '',
@@ -55,29 +58,43 @@ export function probeBoardsStatus(shortname: string): Promise<IBoardsProbeResult
     }
 
     return new Promise((resolve) => {
-        WordPressRestApi.instance.pluginRestGet(
+        let settled = false;
+        const finish = (result: IBoardsProbeResult) => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            resolve(result);
+        };
+
+        const xhr = WordPressRestApi.instance.pluginRestGet(
             `boards/probe?shortname=${encodeURIComponent(clean)}`,
             (response: {
                 code?: string;
                 data?: {
                     accessible?: boolean;
+                    jsChecked?: boolean;
                     corsAllowed?: boolean;
                     corsChecked?: boolean;
                     origin?: string;
                 };
             }) => {
                 if (!response || response.code !== 'OK' || !response.data) {
-                    resolve(emptyResult);
+                    finish(emptyResult);
                     return;
                 }
-                resolve({
+                finish({
                     accessible: Boolean(response.data.accessible),
+                    jsChecked: Boolean(response.data.jsChecked),
                     corsAllowed: Boolean(response.data.corsAllowed),
                     corsChecked: Boolean(response.data.corsChecked),
                     origin: response.data.origin || '',
                 });
             },
         );
+
+        xhr.addEventListener('error', () => finish(emptyResult));
+        xhr.addEventListener('abort', () => finish(emptyResult));
     });
 }
 

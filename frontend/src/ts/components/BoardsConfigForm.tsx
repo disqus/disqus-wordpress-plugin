@@ -41,9 +41,10 @@ const BoardsConfigForm = (props: IFormProps) => {
         adminOptions.disqus_boards_url &&
         adminOptions.disqus_boards_page_id,
     );
-    // CORS null = unchecked (API error/timeout); only an explicit false blocks re-enable.
+    // null = unchecked (transport/API failure); only an explicit false blocks re-enable.
+    const jsBlocksReenable = props.data.boardsJsAccessible === false;
     const corsBlocksReenable = props.data.boardsCorsAllowed === false;
-    const probesOk = props.data.boardsJsAccessible === true && !corsBlocksReenable;
+    const probesOk = !jsBlocksReenable && !corsBlocksReenable;
     const hasValidConfig = isBound && probesOk;
     // Always allow turning Boards off once bound; require healthy probes to turn it back on.
     const canToggleDisable = isDisabled ? hasValidConfig : isBound;
@@ -160,9 +161,9 @@ const BoardsConfigForm = (props: IFormProps) => {
                                 {!isBound
                                     ? __('Disable Boards becomes available after you save a Boards configuration.')
                                     : (isDisabled && !hasValidConfig)
-                                        ? (corsBlocksReenable
-                                            ? __('Re-enable Boards after this site\'s origin is added to the Boards CORS allowlist.')
-                                            : __('Re-enable Boards after Boards is reachable for this shortname.'))
+                                        ? (jsBlocksReenable
+                                            ? __('Re-enable Boards after Boards is reachable for this shortname.')
+                                            : __('Re-enable Boards after this site\'s origin is added to the Boards CORS allowlist.'))
                                         : __('Disabling Boards leaves the above configuration saved while preventing Boards from appearing on your site.')}
                             </p>
                         </td>

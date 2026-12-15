@@ -309,9 +309,10 @@ const mapDispatchToProps = (dispatch: Redux.Dispatch<Redux.Action>) => {
                     dispatch(updateAdminOptionsAction(response.data));
 
                     probeBoardsStatus(shortname).then((result) => {
-                        dispatch(setValueAction('boardsJsAccessible', result.accessible));
-                        // Only surface CORS when the site API was reachable enough to verify it.
+                        // Only surface definitive probe results; unchecked stays null.
+                        const accessible = result.jsChecked ? result.accessible : null;
                         const corsAllowed = result.corsChecked ? result.corsAllowed : null;
+                        dispatch(setValueAction('boardsJsAccessible', accessible));
                         dispatch(setValueAction('boardsCorsAllowed', corsAllowed));
                         dispatch(setValueAction('boardsSiteOrigin', result.origin || null));
                         dispatch(setValueAction('isBoardsProbeRunning', false));
