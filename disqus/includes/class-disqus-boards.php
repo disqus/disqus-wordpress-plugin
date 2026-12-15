@@ -86,6 +86,8 @@ class Disqus_Boards {
 
 	/**
 	 * History Mode basePath for the configured Boards path (leading slash, no trailing slash).
+	 * Includes the WordPress home path prefix for subdirectory installs
+	 * (e.g. home_url http://example.com/blog + slug boards → /blog/boards).
 	 *
 	 * @since     3.2
 	 * @param     string|null $slug    Optional path; defaults to saved option.
@@ -96,7 +98,17 @@ class Disqus_Boards {
 			$slug = get_option( 'disqus_boards_url', '' );
 		}
 		$slug = self::sanitize_slug( $slug );
-		return '' === $slug ? '' : '/' . $slug;
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$home_path = wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+		$home_path = is_string( $home_path ) ? untrailingslashit( $home_path ) : '';
+		if ( '' === $home_path || '/' === $home_path ) {
+			$home_path = '';
+		}
+
+		return $home_path . '/' . $slug;
 	}
 
 	/**

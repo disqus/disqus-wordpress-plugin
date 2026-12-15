@@ -22,6 +22,18 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertEquals( '/community/boards', Disqus_Boards::base_path( 'community/boards' ) );
 	}
 
+	public function test_base_path_includes_home_subdirectory_prefix() {
+		$this->assertEquals( '/boards', Disqus_Boards::base_path( 'boards' ) );
+
+		$filter = function() {
+			return 'http://example.com/blog';
+		};
+		add_filter( 'option_home', $filter );
+		$this->assertEquals( '/blog/boards', Disqus_Boards::base_path( 'boards' ) );
+		$this->assertEquals( '/blog/community/boards', Disqus_Boards::base_path( 'community/boards' ) );
+		remove_filter( 'option_home', $filter );
+	}
+
 	public function test_ensure_page_creates_nested_hierarchy() {
 		$page_id = Disqus_Boards::ensure_page( 'community/boards', 'boards-example' );
 
