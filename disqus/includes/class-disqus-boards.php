@@ -32,6 +32,8 @@ class Disqus_Boards {
 	public static function register_hooks() {
 		add_shortcode( self::SHORTCODE, array( __CLASS__, 'render_shortcode' ) );
 		add_action( 'init', array( __CLASS__, 'register_rewrite_rules' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_repair_rewrite_rules' ), 20 );
+		add_action( 'permalink_structure_changed', array( __CLASS__, 'on_permalink_structure_changed' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_boards_embed' ) );
 		add_filter( 'the_content', array( __CLASS__, 'maybe_append_embed_to_content' ) );
 	}
@@ -648,6 +650,62 @@ class Disqus_Boards {
 		}
 
 		return is_page( $page_id );
+	}
+
+	/**
+	 * Whether the persisted rewrite_rules option includes the Boards History Mode catch-all.
+	 *
+	 * @since     3.2
+	 * @return    boolean
+	 */
+	public static function has_boards_rewrite_rule() {
+		$slug = self::sanitize_slug( get_option( 'disqus_boards_url', '' ) );
+		if ( '' === $slug ) {
+			return false;
+		}
+
+		$rules = get_option( 'rewrite_rules' );
+		if ( ! is_array( $rules ) ) {
+			return false;
+		}
+
+		$needle = $slug . '/';
+		foreach ( array_keys( $rules ) as $pattern ) {
+			if ( false !== strpos( $pattern, $needle ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Flushes Boards rewrite rules when permalink structure changes (e.g. plain → pretty).
+	 * Binding-only flushes miss this case because the Boards path did not change.
+	 *
+	 * @since    3.2
+	 */
+	public static function on_permalink_structure_changed() {
+		if ( ! self::has_local_config() ) {
+			return;
+		}
+		self::flush_rewrite_rules();
+	}
+
+	/**
+	 * One-time repair: if History Mode is active but the catch-all is missing from
+	 * persisted rules (e.g. after plain → pretty without a Boards re-save), flush.
+	 *
+	 * @since    3.2
+	 */
+	public static function maybe_repair_rewrite_rules() {
+		if ( ! self::has_pretty_permalinks() || ! self::has_local_config() ) {
+			return;
+		}
+		if ( self::has_boards_rewrite_rule() ) {
+			return;
+		}
+		self::flush_rewrite_rules();
 	}
 
 	/**

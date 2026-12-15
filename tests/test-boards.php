@@ -304,6 +304,43 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertTrue( $matched, 'Expected a rewrite rule for the nested Boards path.' );
 	}
 
+	public function test_plain_to_pretty_permalinks_persists_boards_rewrite_rule() {
+		$this->set_permalink_structure( '' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		$this->assertFalse( Disqus_Boards::has_boards_rewrite_rule() );
+
+		// Simulates Settings → Permalinks → Post name without re-saving Boards.
+		$this->set_permalink_structure( '/%postname%/' );
+		Disqus_Boards::on_permalink_structure_changed();
+
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+		$rules = get_option( 'rewrite_rules' );
+		$this->assertIsArray( $rules );
+		$matched = false;
+		foreach ( array_keys( $rules ) as $pattern ) {
+			if ( false !== strpos( $pattern, 'boards/' ) ) {
+				$matched = true;
+				$this->assertStringContainsString( 'page_id=' . $page_id, $rules[ $pattern ] );
+				break;
+			}
+		}
+		$this->assertTrue( $matched, 'Expected Boards rewrite rule after plain → pretty without re-saving Boards.' );
+	}
+
+	public function test_maybe_repair_rewrite_rules_flushes_when_rule_missing() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+
+		// Wipe persisted rules to simulate a missed flush after enabling pretty permalinks.
+		update_option( 'rewrite_rules', array() );
+		$this->assertFalse( Disqus_Boards::has_boards_rewrite_rule() );
+
+		Disqus_Boards::maybe_repair_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+	}
+
 	public function test_probe_boards_js_requires_http_200_and_non_empty_body() {
 		$filter = function( $preempt, $args, $url ) {
 			$this->assertStringContainsString( 'ctang.disqus.com/boards.js', $url );
