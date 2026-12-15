@@ -475,6 +475,28 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertSame( $before, get_option( 'rewrite_rules' ), 'Repair must not flush when nested rule already exists.' );
 	}
 
+	public function test_maybe_repair_flushes_when_rewrite_page_id_is_stale() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+
+		$pattern = '^boards/.+?';
+		$rules   = get_option( 'rewrite_rules' );
+		$this->assertIsArray( $rules );
+		$this->assertArrayHasKey( $pattern, $rules );
+
+		// Simulate a persisted catch-all still pointing at a deleted page.
+		$rules[ $pattern ] = 'index.php?page_id=999999';
+		update_option( 'rewrite_rules', $rules );
+		$this->assertFalse( Disqus_Boards::has_boards_rewrite_rule() );
+
+		Disqus_Boards::maybe_repair_rewrite_rules();
+		$this->assertTrue( Disqus_Boards::has_boards_rewrite_rule() );
+		$repaired = get_option( 'rewrite_rules' );
+		$this->assertStringContainsString( 'page_id=' . $page_id, $repaired[ $pattern ] );
+	}
+
 	public function test_probe_boards_js_requires_http_200_and_non_empty_body() {
 		$filter = function( $preempt, $args, $url ) {
 			$this->assertStringContainsString( 'ctang.disqus.com/boards.js', $url );

@@ -750,8 +750,9 @@ class Disqus_Boards {
 	 * @return    boolean
 	 */
 	public static function has_boards_rewrite_rule() {
-		$slug = self::sanitize_slug( get_option( 'disqus_boards_url', '' ) );
-		if ( '' === $slug ) {
+		$slug    = self::sanitize_slug( get_option( 'disqus_boards_url', '' ) );
+		$page_id = absint( get_option( 'disqus_boards_page_id', 0 ) );
+		if ( '' === $slug || ! $page_id ) {
 			return false;
 		}
 
@@ -760,7 +761,13 @@ class Disqus_Boards {
 			return false;
 		}
 
-		return isset( $rules[ self::boards_rewrite_pattern( $slug ) ] );
+		$pattern = self::boards_rewrite_pattern( $slug );
+		if ( ! isset( $rules[ $pattern ] ) ) {
+			return false;
+		}
+
+		// Pattern alone is not enough — stale page_id queries must trigger repair.
+		return false !== strpos( $rules[ $pattern ], 'page_id=' . $page_id );
 	}
 
 	/**

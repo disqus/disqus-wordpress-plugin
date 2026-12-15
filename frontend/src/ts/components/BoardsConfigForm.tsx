@@ -36,14 +36,15 @@ const BoardsConfigForm = (props: IFormProps) => {
     // Default to enabled when the option has never been set (Disable checkbox off).
     const isEnabled = (null === enabledRaw || undefined === enabledRaw) ? true : Boolean(enabledRaw);
     const isDisabled = !isEnabled;
-    const hasValidConfig = Boolean(
+    const isBound = Boolean(
         adminOptions.disqus_boards_shortname &&
         adminOptions.disqus_boards_url &&
-        adminOptions.disqus_boards_page_id &&
-        props.data.boardsJsAccessible === true &&
-        props.data.boardsCorsAllowed === true,
+        adminOptions.disqus_boards_page_id,
     );
-    const canToggleDisable = hasValidConfig || isDisabled;
+    const probesOk = props.data.boardsJsAccessible === true && props.data.boardsCorsAllowed === true;
+    const hasValidConfig = isBound && probesOk;
+    // Always allow turning Boards off once bound; require healthy probes to turn it back on.
+    const canToggleDisable = isDisabled ? hasValidConfig : isBound;
 
     return (
         <form name='boards' action='' method='POST' onSubmit={props.onSubmitBoardsForm} autoComplete='off'>
@@ -154,9 +155,11 @@ const BoardsConfigForm = (props: IFormProps) => {
                                 disabled={isLocked || !canToggleDisable}
                             />
                             <p className='description'>
-                                {canToggleDisable
-                                    ? __('Disabling Boards leaves the above configuration saved while preventing Boards from appearing on your site.')
-                                    : __('Disable Boards becomes available after you save a valid Boards configuration.')}
+                                {!isBound
+                                    ? __('Disable Boards becomes available after you save a Boards configuration.')
+                                    : (isDisabled && !hasValidConfig)
+                                        ? __('Re-enable Boards after boards.js and CORS checks succeed for this configuration.')
+                                        : __('Disabling Boards leaves the above configuration saved while preventing Boards from appearing on your site.')}
                             </p>
                         </td>
                     </tr>
