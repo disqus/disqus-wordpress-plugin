@@ -154,6 +154,70 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertWPError( $error );
 	}
 
+	public function test_ensure_page_rejects_unpublished_page_at_path() {
+		$draft_id = wp_insert_post(
+			array(
+				'post_title'  => 'Boards Draft',
+				'post_name'   => 'boards',
+				'post_status' => 'draft',
+				'post_type'   => 'page',
+			),
+			true
+		);
+		$this->assertFalse( is_wp_error( $draft_id ) );
+
+		$error = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertWPError( $error );
+		$this->assertSame( 'disqus_boards_page_not_published', $error->get_error_code() );
+	}
+
+	public function test_ensure_page_removes_shortcode_from_previous_page() {
+		$first_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $first_id ) );
+		$this->assertTrue( Disqus_Boards::content_has_shortcode( get_post( $first_id )->post_content ) );
+
+		$other_id = wp_insert_post(
+			array(
+				'post_title'   => 'Discussions',
+				'post_name'    => 'discussions',
+				'post_status'  => 'publish',
+				'post_type'    => 'page',
+				'post_content' => 'Hello',
+			),
+			true
+		);
+		$this->assertFalse( is_wp_error( $other_id ) );
+
+		$second_id = Disqus_Boards::ensure_page( 'discussions', 'boards-example' );
+		$this->assertEquals( $other_id, $second_id );
+		$this->assertTrue( Disqus_Boards::content_has_shortcode( get_post( $second_id )->post_content ) );
+		$this->assertFalse(
+			Disqus_Boards::content_has_shortcode( get_post( $first_id )->post_content ),
+			'Abandoned Boards page should not keep the shortcode.'
+		);
+	}
+
+	public function test_page_id_rebind_updates_rewrite_query() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$page_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $page_id ) );
+		Disqus_Boards::flush_rewrite_rules();
+
+		wp_delete_post( $page_id, true );
+
+		// Simulate init registering the stale page_id still stored in options.
+		Disqus_Boards::register_rewrite_rules();
+		$new_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $new_id ) );
+		$this->assertNotEquals( $page_id, $new_id );
+
+		$rules = get_option( 'rewrite_rules' );
+		$this->assertIsArray( $rules );
+		$this->assertArrayHasKey( '^boards/.+?', $rules );
+		$this->assertStringContainsString( 'page_id=' . $new_id, $rules['^boards/.+?'] );
+		$this->assertStringNotContainsString( 'page_id=' . $page_id, $rules['^boards/.+?'] );
+	}
+
 	public function test_render_shortcode_outputs_host_when_configured() {
 		Disqus_Boards::ensure_page( 'boards', 'boards-example' );
 		$output = Disqus_Boards::render_shortcode();

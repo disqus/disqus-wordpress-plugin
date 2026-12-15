@@ -344,14 +344,19 @@ class Disqus_Boards {
 
 		self::ensure_shortcode_on_page( $page->ID );
 
+		if ( $previous_page_id && (int) $previous_page_id !== (int) $page->ID ) {
+			self::remove_shortcode_from_page( $previous_page_id );
+		}
+
 		update_option( 'disqus_boards_shortname', $shortname );
 		update_option( 'disqus_boards_url', $slug );
 		update_option( 'disqus_boards_page_id', (string) $page->ID );
 
 		$binding_changed = ( $previous_slug !== $slug ) || ( $previous_page_id !== (int) $page->ID );
 		if ( $binding_changed ) {
-			// Drop the prior catch-all (still in $wp_rewrite from init) before flush.
-			if ( '' !== $previous_slug && $previous_slug !== $slug ) {
+			// Always drop the in-memory catch-all before flush. add_rewrite_rule( ..., 'top' )
+			// merges such that an existing pattern key keeps its prior query (stale page_id).
+			if ( '' !== $previous_slug ) {
 				self::unregister_rewrite_rules( $previous_slug );
 			}
 			if ( self::has_pretty_permalinks() ) {
@@ -375,8 +380,11 @@ class Disqus_Boards {
 	 * @return    WP_Post|WP_Error
 	 */
 	private static function resolve_page( $path, $previous_page_id ) {
-		$page_at_path = get_page_by_path( $path );
-		if ( $page_at_path instanceof WP_Post && 'page' === $page_at_path->post_type ) {
+		$page_at_path = self::published_page_at_path( $path );
+		if ( is_wp_error( $page_at_path ) ) {
+			return $page_at_path;
+		}
+		if ( $page_at_path instanceof WP_Post ) {
 			return $page_at_path;
 		}
 
@@ -390,7 +398,7 @@ class Disqus_Boards {
 
 		if ( $previous_page_id ) {
 			$stored = get_post( $previous_page_id );
-			if ( $stored instanceof WP_Post && 'page' === $stored->post_type && 'trash' !== $stored->post_status ) {
+			if ( $stored instanceof WP_Post && 'page' === $stored->post_type && 'publish' === $stored->post_status ) {
 				$needs_update = ( $stored->post_name !== $leaf ) || ( (int) $stored->post_parent !== (int) $parent_id );
 				if ( $needs_update ) {
 					$updated = wp_update_post(
@@ -448,9 +456,12 @@ class Disqus_Boards {
 
 		foreach ( $segments as $segment ) {
 			$built    = '' === $built ? $segment : $built . '/' . $segment;
-			$existing = get_page_by_path( $built );
+			$existing = self::published_page_at_path( $built );
+			if ( is_wp_error( $existing ) ) {
+				return $existing;
+			}
 
-			if ( $existing instanceof WP_Post && 'page' === $existing->post_type ) {
+			if ( $existing instanceof WP_Post ) {
 				$parent_id = (int) $existing->ID;
 				continue;
 			}
@@ -493,6 +504,28 @@ class Disqus_Boards {
 	}
 
 	/**
+	 * Returns a published page at the path, null if none, or WP_Error if blocked by a non-published page.
+	 *
+	 * @since     3.2
+	 * @access    private
+	 * @param     string $path    Page path (e.g. boards or community/boards).
+	 * @return    WP_Post|WP_Error|null
+	 */
+	private static function published_page_at_path( $path ) {
+		$page = get_page_by_path( $path );
+		if ( ! ( $page instanceof WP_Post ) || 'page' !== $page->post_type ) {
+			return null;
+		}
+		if ( 'publish' !== $page->post_status ) {
+			return new WP_Error(
+				'disqus_boards_page_not_published',
+				'A page already exists at this path but is not published.'
+			);
+		}
+		return $page;
+	}
+
+	/**
 	 * Appends the Boards shortcode to a page once if missing.
 	 *
 	 * @since     3.2
@@ -514,6 +547,44 @@ class Disqus_Boards {
 			array(
 				'ID'           => $page_id,
 				'post_content' => $new_content,
+			),
+			true
+		);
+
+		return ! is_wp_error( $result );
+	}
+
+	/**
+	 * Removes the Boards shortcode (classic or block-wrapped) from a page.
+	 *
+	 * @since     3.2
+	 * @param     int $page_id    WordPress page ID.
+	 * @return    boolean         Whether the page content was updated.
+	 */
+	public static function remove_shortcode_from_page( $page_id ) {
+		$page = get_post( $page_id );
+		if ( ! $page instanceof WP_Post ) {
+			return false;
+		}
+
+		if ( ! self::content_has_shortcode( $page->post_content ) ) {
+			return false;
+		}
+
+		$tag     = preg_quote( self::SHORTCODE, '/' );
+		$content = $page->post_content;
+		$content = preg_replace(
+			'/\s*<!--\s*wp:shortcode\s*-->\s*\[' . $tag . '\]\s*<!--\s*\/wp:shortcode\s*-->\s*/',
+			"\n\n",
+			$content
+		);
+		$content = preg_replace( '/\s*\[' . $tag . '(?:\s[^\]]*)?\]\s*/', "\n\n", $content );
+		$content = trim( $content );
+
+		$result = wp_update_post(
+			array(
+				'ID'           => $page_id,
+				'post_content' => $content,
 			),
 			true
 		);
