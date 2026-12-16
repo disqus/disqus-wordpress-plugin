@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { IFormProps } from './FormProps';
+import { getBoardsAdminUrl } from '../utils';
 
 const getSubmitButton = (props: IFormProps): React.ReactNode => {
     return props.data.isBoardsFormLocked ? (
@@ -38,18 +39,37 @@ const BoardsConfigForm = (props: IFormProps) => {
     // Default to enabled when the option has never been set (Disable checkbox off).
     const isEnabled = (null === enabledRaw || undefined === enabledRaw) ? true : Boolean(enabledRaw);
     const isDisabled = !isEnabled;
-    const isBound = Boolean(
-        adminOptions.disqus_boards_shortname &&
+
+    // WP page can exist while Boards embed is still not ready — surface both in the page notice.
+    let boardsEmbedStatusLabel = __('not checked yet');
+    let boardsEmbedStatusOk: boolean | null = null;
+    if (props.data.isBoardsProbeRunning) {
+        boardsEmbedStatusLabel = __('checking…');
+        boardsEmbedStatusOk = null;
+    } else if (props.data.boardsJsAccessible === false) {
+        boardsEmbedStatusLabel = __('not reachable');
+        boardsEmbedStatusOk = false;
+    } else if (props.data.boardsCorsAllowed === false) {
+        boardsEmbedStatusLabel = __('CORS not allowlisted');
+        boardsEmbedStatusOk = false;
+    } else if (props.data.boardsJsAccessible === true) {
+        boardsEmbedStatusLabel = __('ready');
+        boardsEmbedStatusOk = true;
+    }
+
+    const boardsShortname = (
+        localOptions.get('disqus_boards_shortname') ||
+        adminOptions.disqus_boards_shortname ||
+        ''
+    ).trim();
+    // Same unlock rule as Welcome Panel → Settings.
+    const boardsAdminUnlocked = Boolean(
+        boardsShortname &&
         adminOptions.disqus_boards_url &&
-        adminOptions.disqus_boards_page_id,
+        adminOptions.disqus_boards_page_id &&
+        props.data.boardsJsAccessible === true,
     );
-    // null = unchecked (transport/API failure); only an explicit false blocks re-enable.
-    const jsBlocksReenable = props.data.boardsJsAccessible === false;
-    const corsBlocksReenable = props.data.boardsCorsAllowed === false;
-    const probesOk = !jsBlocksReenable && !corsBlocksReenable;
-    const hasValidConfig = isBound && probesOk;
-    // Always allow turning Boards off once bound; require healthy probes to turn it back on.
-    const canToggleDisable = isDisabled ? hasValidConfig : isBound;
+    const boardsSettingsUrl = boardsShortname ? getBoardsAdminUrl(boardsShortname) : '';
 
     return (
         <form name='boards' action='' method='POST' onSubmit={props.onSubmitBoardsForm} autoComplete='off'>
@@ -135,15 +155,44 @@ const BoardsConfigForm = (props: IFormProps) => {
                             </ul>
                             {pageId ? (
                                 <div className='notice notice-info inline' style={{marginTop: '1em'}}>
-                                    <p>
-                                        {__('Boards page:')}
+                                    <p style={{marginBottom: '0.35em'}}>
+                                        <strong>{__('Boards:')}</strong>
                                         {' '}
+                                        <span
+                                            style={
+                                                boardsEmbedStatusOk === false
+                                                    ? {color: '#d63638'}
+                                                    : (boardsEmbedStatusOk === true ? {color: '#00a32a'} : undefined)
+                                            }
+                                        >
+                                            {boardsEmbedStatusLabel}
+                                        </span>
+                                    </p>
+                                    <p style={{marginBottom: 0}}>
                                         <a
                                             href={`post.php?post=${pageId}&action=edit`}
                                             target='_blank'
                                         >
-                                            {__('Edit')}
+                                            {__('Edit WP Page')}
                                         </a>
+                                        {boardsSettingsUrl ? (
+                                            <span>
+                                                {' · '}
+                                                {boardsAdminUnlocked ? (
+                                                    <a href={boardsSettingsUrl} target='_blank'>
+                                                        {__('Edit Boards Settings')}
+                                                    </a>
+                                                ) : (
+                                                    <a
+                                                        href='#boards'
+                                                        title={__('Configure Boards first to unlock this link')}
+                                                        style={{opacity: 0.5}}
+                                                    >
+                                                        {__('Edit Boards Settings')}
+                                                    </a>
+                                                )}
+                                            </span>
+                                        ) : null}
                                         {pageUrl ? (
                                             <span>
                                                 {' · '}
@@ -204,16 +253,10 @@ const BoardsConfigForm = (props: IFormProps) => {
                                     } as React.SyntheticEvent<HTMLInputElement>;
                                     props.onInputChange('disqus_boards_enabled', invertedEvent);
                                 }}
-                                disabled={isLocked || !canToggleDisable}
+                                disabled={isLocked}
                             />
                             <p className='description'>
-                                {!isBound
-                                    ? __('Disable Boards becomes available after you save a Boards configuration.')
-                                    : (isDisabled && !hasValidConfig)
-                                        ? (jsBlocksReenable
-                                            ? __('Re-enable Boards after Boards is reachable for this shortname.')
-                                            : __('Re-enable Boards after this site\'s origin is added to the Boards CORS allowlist.'))
-                                        : __('Disabling Boards leaves the above configuration saved while preventing Boards from appearing on your site.')}
+                                {__('Disabling Boards leaves the above configuration saved while preventing Boards from appearing on your site.')}
                             </p>
                         </td>
                     </tr>
