@@ -32,6 +32,8 @@ const BoardsConfigForm = (props: IFormProps) => {
         || (pageId && siteUrl ? `${siteUrl}/?page_id=${pageId}` : '');
     const isLocked = Boolean(props.data.isBoardsFormLocked);
     const isPlainPermalinks = props.data.config.site.prettyPermalinks === false;
+    const boardsPathDisplay = (localOptions.get('disqus_boards_url') || 'boards').replace(/^\/+|\/+$/g, '');
+    const boardsPrettyPathExample = `/${boardsPathDisplay}/`;
     const enabledRaw = localOptions.get('disqus_boards_enabled');
     // Default to enabled when the option has never been set (Disable checkbox off).
     const isEnabled = (null === enabledRaw || undefined === enabledRaw) ? true : Boolean(enabledRaw);
@@ -131,6 +133,53 @@ const BoardsConfigForm = (props: IFormProps) => {
                                         .replace('%s', siteUrl || '{siteUrl}')}
                                 </li>
                             </ul>
+                            {pageId ? (
+                                <div className='notice notice-info inline' style={{marginTop: '1em'}}>
+                                    <p>
+                                        {__('Boards page:')}
+                                        {' '}
+                                        <a
+                                            href={`post.php?post=${pageId}&action=edit`}
+                                            target='_blank'
+                                        >
+                                            {__('Edit')}
+                                        </a>
+                                        {pageUrl ? (
+                                            <span>
+                                                {' · '}
+                                                <a href={pageUrl} target='_blank'>
+                                                    {__('View')}
+                                                </a>
+                                                {' '}
+                                                <code style={{fontSize: '12px'}}>{pageUrl}</code>
+                                            </span>
+                                        ) : null}
+                                    </p>
+                                </div>
+                            ) : null}
+                            {isPlainPermalinks ? (
+                                <div className='notice notice-warning inline' style={{marginTop: '1em'}}>
+                                    <p>
+                                        <strong>
+                                            {__('Why am I seeing ?page_id= URLs instead of %s?')
+                                                .replace('%s', boardsPrettyPathExample)}
+                                        </strong>
+                                    </p>
+                                    <p>
+                                        {__('This site is using plain permalinks, so Boards installs in Hash Mode and the Boards page is served at a ?page_id= URL. Paths like %s will 404 until pretty permalinks are enabled.')
+                                            .replace('%s', boardsPrettyPathExample)}
+                                    </p>
+                                    <p>
+                                        {__('To use History Mode (cleaner discussion URLs), enable pretty permalinks in')}
+                                        {' '}
+                                        <a href={props.data.config.adminUrls.permalinks || 'options-permalink.php'}>
+                                            {__('Permalink Settings')}
+                                        </a>
+                                        {'. '}
+                                        {__('Important: changing from plain to pretty permalinks changes URLs across your entire site, not just Boards. Existing links, bookmarks, and SEO indexing may break unless you plan redirects. Only make this change if you understand the impact on your site.')}
+                                    </p>
+                                </div>
+                            ) : null}
                         </td>
                     </tr>
                     <tr>
@@ -170,55 +219,12 @@ const BoardsConfigForm = (props: IFormProps) => {
                     </tr>
                 </tbody>
             </table>
-            {pageId ? (
-                <div className='notice notice-info inline'>
-                    <p>
-                        {__('Boards page:')}
-                        {' '}
-                        <a
-                            href={`post.php?post=${pageId}&action=edit`}
-                            target='_blank'
-                        >
-                            {__('Edit')}
-                        </a>
-                        {pageUrl ? (
-                            <span>
-                                {' · '}
-                                <a href={pageUrl} target='_blank'>
-                                    {__('View')}
-                                </a>
-                                {' '}
-                                <code style={{fontSize: '12px'}}>{pageUrl}</code>
-                            </span>
-                        ) : null}
-                    </p>
-                </div>
-            ) : null}
             <p className='submit'>
                 {getSubmitButton(props)}
                 {props.data.isBoardsProbeRunning ? (
                     <span className='spinner is-active' style={{float: 'none', margin: '0 0 0 8px'}} />
                 ) : null}
             </p>
-            {isPlainPermalinks ? (
-                <div className='notice notice-warning inline' style={{marginTop: '1em'}}>
-                    <p>
-                        <strong>{__('Why am I seeing ?page_id= URLs instead of /boards/?')}</strong>
-                    </p>
-                    <p>
-                        {__('This site is using plain permalinks, so Boards installs in Hash Mode and the Boards page is served at a ?page_id= URL. Paths like /boards/ will 404 until pretty permalinks are enabled.')}
-                    </p>
-                    <p>
-                        {__('To use History Mode (cleaner discussion URLs), enable pretty permalinks in')}
-                        {' '}
-                        <a href={props.data.config.adminUrls.permalinks || 'options-permalink.php'}>
-                            {__('Permalink Settings')}
-                        </a>
-                        {'. '}
-                        {__('Important: changing from plain to pretty permalinks changes URLs across your entire site, not just Boards. Existing links, bookmarks, and SEO indexing may break unless you plan redirects. Only make this change if you understand the impact on your site.')}
-                    </p>
-                </div>
-            ) : null}
         </form>
     );
 };
