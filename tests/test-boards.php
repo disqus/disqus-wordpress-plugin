@@ -146,6 +146,30 @@ class Test_Disqus_Boards extends WP_UnitTestCase {
 		$this->assertEquals( 'community/boards', get_option( 'disqus_boards_url' ) );
 	}
 
+	public function test_ensure_page_extends_path_prefix_without_collapsing_permalink() {
+		$this->set_permalink_structure( '/%postname%/' );
+
+		$first_id = Disqus_Boards::ensure_page( 'boards', 'boards-example' );
+		$this->assertFalse( is_wp_error( $first_id ) );
+		$this->assertSame( home_url( '/boards/' ), get_permalink( $first_id ) );
+
+		// boards → boards/test/one must not end up as /one/ (circular parent bug).
+		$second_id = Disqus_Boards::ensure_page( 'boards/test/one', 'boards-example' );
+		$this->assertFalse( is_wp_error( $second_id ) );
+		$this->assertEquals( $first_id, $second_id );
+
+		$page = get_post( $second_id );
+		$this->assertEquals( 'one', $page->post_name );
+		$this->assertNotEquals( 0, (int) $page->post_parent );
+		$this->assertEquals( 'boards/test/one', get_option( 'disqus_boards_url' ) );
+		$this->assertSame(
+			home_url( '/boards/test/one/' ),
+			get_permalink( $second_id ),
+			'Extending a path prefix must keep the full nested permalink.'
+		);
+		$this->assertSame( home_url( '/boards/test/one/' ), Disqus_Boards::page_url() );
+	}
+
 	public function test_ensure_page_requires_slug_and_shortname() {
 		$error = Disqus_Boards::ensure_page( '', 'boards-example' );
 		$this->assertWPError( $error );

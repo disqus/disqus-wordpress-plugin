@@ -401,7 +401,17 @@ class Disqus_Boards {
 
 		$segments = explode( '/', $path );
 		$leaf     = array_pop( $segments );
-		$parent   = self::ensure_parent_pages( $segments );
+
+		// Extending boards → boards/test/one would otherwise reuse the bound page as its
+		// own parent; WordPress rejects that cycle and the leaf permalink collapses to /one/.
+		if ( $previous_page_id ) {
+			$vacated = self::vacate_bound_page_if_path_prefix( $previous_page_id, $path );
+			if ( is_wp_error( $vacated ) ) {
+				return $vacated;
+			}
+		}
+
+		$parent = self::ensure_parent_pages( $segments, $previous_page_id );
 		if ( is_wp_error( $parent ) ) {
 			return $parent;
 		}
@@ -454,14 +464,53 @@ class Disqus_Boards {
 	}
 
 	/**
+	 * If the bound page currently occupies a prefix of the new path, move it aside so
+	 * parent segments can be created without a circular parent relationship.
+	 *
+	 * @since     3.2
+	 * @access    private
+	 * @param     int    $page_id    Bound Boards page ID.
+	 * @param     string $new_path   Sanitized target path.
+	 * @return    true|WP_Error
+	 */
+	private static function vacate_bound_page_if_path_prefix( $page_id, $new_path ) {
+		$previous_uri = get_page_uri( $page_id );
+		if ( ! is_string( $previous_uri ) || '' === $previous_uri ) {
+			return true;
+		}
+
+		$previous_uri = self::sanitize_slug( $previous_uri );
+		if ( '' === $previous_uri || $previous_uri === $new_path ) {
+			return true;
+		}
+
+		// Prefix match: boards is a prefix of boards/test/one.
+		if ( 0 !== strpos( $new_path . '/', $previous_uri . '/' ) ) {
+			return true;
+		}
+
+		$updated = wp_update_post(
+			array(
+				'ID'          => $page_id,
+				'post_name'   => 'disqus-boards-moving-' . $page_id,
+				'post_parent' => 0,
+			),
+			true
+		);
+
+		return is_wp_error( $updated ) ? $updated : true;
+	}
+
+	/**
 	 * Ensures each parent segment exists as a published page; returns the deepest parent ID (0 if none).
 	 *
 	 * @since     3.2
 	 * @access    private
-	 * @param     array $segments    Parent path segments (not including the leaf).
+	 * @param     array $segments          Parent path segments (not including the leaf).
+	 * @param     int   $exclude_page_id   Bound Boards page ID that must not be reused as a parent.
 	 * @return    int|WP_Error
 	 */
-	private static function ensure_parent_pages( array $segments ) {
+	private static function ensure_parent_pages( array $segments, $exclude_page_id = 0 ) {
 		$parent_id = 0;
 		$built     = '';
 
@@ -473,8 +522,12 @@ class Disqus_Boards {
 			}
 
 			if ( $existing instanceof WP_Post ) {
-				$parent_id = (int) $existing->ID;
-				continue;
+				if ( $exclude_page_id && (int) $existing->ID === (int) $exclude_page_id ) {
+					$existing = null;
+				} else {
+					$parent_id = (int) $existing->ID;
+					continue;
+				}
 			}
 
 			$page_id = wp_insert_post(
