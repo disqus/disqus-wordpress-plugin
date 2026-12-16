@@ -287,17 +287,26 @@ const mapDispatchToProps = (dispatch: Redux.Dispatch<Redux.Action>) => {
 
             dispatch(setValueAction('isBoardsProbeRunning', true));
 
-            WordPressRestApi.instance.pluginRestPost(
+            let saveSettled = false;
+            const clearBoardsSaveSpinner = () => {
+                if (saveSettled) {
+                    return;
+                }
+                saveSettled = true;
+                dispatch(setValueAction('isBoardsProbeRunning', false));
+            };
+
+            const saveXhr = WordPressRestApi.instance.pluginRestPost(
                 'settings',
                 fields,
                 (response: IRestResponse<IAdminOptions>): void => {
                     if (!response) {
-                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        clearBoardsSaveSpinner();
                         return;
                     }
 
                     if (response.code !== 'OK') {
-                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        clearBoardsSaveSpinner();
                         dispatch(setMessageAction({
                             onDismiss: handleClearMessage,
                             text: response.message,
@@ -315,12 +324,15 @@ const mapDispatchToProps = (dispatch: Redux.Dispatch<Redux.Action>) => {
                         dispatch(setValueAction('boardsJsAccessible', accessible));
                         dispatch(setValueAction('boardsCorsAllowed', corsAllowed));
                         dispatch(setValueAction('boardsSiteOrigin', result.origin || null));
-                        dispatch(setValueAction('isBoardsProbeRunning', false));
+                        clearBoardsSaveSpinner();
                         dispatch(setMessageAction(null));
                         dispatch(setValueAction('isBoardsFormLocked', true));
                     });
                 },
             );
+            // pluginRestPost only listens for load; clear spinner on network failure too.
+            saveXhr.addEventListener('error', clearBoardsSaveSpinner);
+            saveXhr.addEventListener('abort', clearBoardsSaveSpinner);
         },
         onUseCommentsShortnameForBoards: (
             shortname: string,
