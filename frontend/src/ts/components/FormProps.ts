@@ -11,6 +11,8 @@ export interface IFormProps {
     onSubmitExportCommentsForm(event: React.SyntheticEvent<HTMLFormElement>): void;
     onSubmitManualSyncForm(event: React.SyntheticEvent<HTMLFormElement>): void;
     onSubmitSiteForm(event: React.SyntheticEvent<HTMLFormElement>): void;
+    onSubmitBoardsForm(event: React.SyntheticEvent<HTMLFormElement>): void;
     onSubmitSyncConfigForm(event: React.SyntheticEvent<HTMLFormElement>): void;
     onUpdateInstallationState(newState: InstallationState): void;
+    onUseCommentsShortnameForBoards(shortname: string, event: React.SyntheticEvent<HTMLButtonElement>): void;
 }

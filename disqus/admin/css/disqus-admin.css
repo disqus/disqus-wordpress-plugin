@@ -129,19 +129,102 @@
             gap: 0px;
             width: fit-content;
             max-width: 300px;
+            /* Shared title row so product names and Comments subgroups share one baseline.
+               Use px (not em) for the bottom gap so smaller subgroup titles don't pull their
+               lists higher than Comments/Boards. */
+            h3,
+            .welcome-panel-subgroup {
+                box-sizing: border-box;
+                display: flex;
+                align-items: flex-end;
+                margin: 0 0 12px;
+                padding: 0;
+                height: 28px;
+                line-height: 1.2;
+            }
+            /* WP core adds ul margin-top; flex columns don't collapse it with h3 margin-bottom,
+               which made Boards/Polls look more spaced than Comments. */
+            ul {
+                margin: 0;
+                padding: 0;
+            }
+            h3 a {
+                color: inherit;
+                text-decoration: none;
+                &:hover,
+                &:focus {
+                    color: var(--disqus-blue);
+                    background-color: transparent;
+                    box-shadow: none;
+                }
+            }
+            &.is-active {
+                h3,
+                h3 a {
+                    color: var(--disqus-blue);
+                }
+            }
+            &.welcome-panel-column--comments {
+                max-width: none;
+            }
+            .welcome-panel-column-groups {
+                display: flex;
+                flex-direction: row;
+                align-items: flex-start;
+                gap: 1.5rem;
+                @media screen and (max-width: 1100px) {
+                    flex-wrap: wrap;
+                }
+            }
+            .welcome-panel-column-group {
+                min-width: 0;
+            }
+            .welcome-panel-subgroup {
+                /* Sit below the Comments product title so these read as subsets,
+                   while keeping the same total header block height (28px) as h3. */
+                align-items: center;
+                margin-top: 10px;
+                height: 18px;
+                font-size: 12px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                color: #646970;
+            }
             .button {
                 margin-bottom: 1.33em;
             }
             li {
                 box-shadow: inset 0 0 0 0 var(--disqus-blue);
-                padding: .25rem;
+                /* Override WP core `padding: 0 0 8px` which left extra space under the hover fill */
+                padding: 6px 8px;
+                margin: 0;
+                display: flex;
+                align-items: center;
                 transition: color 1.3s ease-in-out, box-shadow .3s ease-in-out;
                 white-space: nowrap;
                 border-radius: 12px;
+                line-height: 1.2;
+                a {
+                    display: inline-flex;
+                    align-items: center;
+                    line-height: 1.2;
+                    &:before {
+                        top: 0;
+                        vertical-align: middle;
+                    }
+                    &:hover,
+                    &:focus {
+                        background-color: transparent;
+                    }
+                }
                 &:hover {
-                    box-shadow: inset 150px 0 0 0 var(--disqus-blue);
+                    /* Large enough to cover longer labels (e.g. Moderate Discussions).
+                       A fixed 150px left a crescent of unfilled border-radius on the right. */
+                    box-shadow: inset 1000px 0 0 0 var(--disqus-blue);
                     a {
                         color: white;
+                        background-color: transparent;
                     }
                 }
                 a:focus {

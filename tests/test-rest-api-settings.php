@@ -52,6 +52,10 @@ class Test_REST_API_Settings extends WP_UnitTestCase {
         $this->assertArrayHasKey( 'disqus_sso_button', $response_data['data'] );
         $this->assertArrayHasKey( 'disqus_sync_token', $response_data['data'] );
         $this->assertArrayHasKey( 'disqus_installed', $response_data['data'] );
+        $this->assertArrayHasKey( 'disqus_boards_shortname', $response_data['data'] );
+        $this->assertArrayHasKey( 'disqus_boards_url', $response_data['data'] );
+        $this->assertArrayHasKey( 'disqus_boards_page_id', $response_data['data'] );
+        $this->assertArrayHasKey( 'disqus_boards_page_url', $response_data['data'] );
     }
 
     /**

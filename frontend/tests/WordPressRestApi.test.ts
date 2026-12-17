@@ -53,6 +53,22 @@ describe('WordPressRestApi', () => {
         expect(onLoad).toHaveBeenCalled();
     });
 
+    test('Joins query params with & when REST base already has a query string', () => {
+        const originalBase = REST_OPTIONS.base;
+        REST_OPTIONS.base = 'http://localhost:8888/index.php?rest_route=/';
+
+        const wordPressRestApi: WordPressRestApi = new WordPressRestApi();
+        const onLoad = jest.fn();
+        const request = wordPressRestApi.pluginRestGet('boards/probe?shortname=boards-ctang', onLoad);
+
+        expect(request.open).toHaveBeenCalledWith(
+            'GET',
+            'http://localhost:8888/index.php?rest_route=/disqus/v1/boards/probe&shortname=boards-ctang',
+        );
+
+        REST_OPTIONS.base = originalBase;
+    });
+
     test('Can make a POST request to the plugin REST API', () => {
         const wordPressRestApi: WordPressRestApi = new WordPressRestApi();
         const onLoad = jest.fn();

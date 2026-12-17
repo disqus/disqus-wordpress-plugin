@@ -50,7 +50,8 @@ class Test_REST_API_Basic extends WP_UnitTestCase {
             DISQUS_REST_NAMESPACE . '/sync/status',
             DISQUS_REST_NAMESPACE . '/sync/enable',
             DISQUS_REST_NAMESPACE . '/sync/disable',
-            DISQUS_REST_NAMESPACE . '/settings'
+            DISQUS_REST_NAMESPACE . '/settings',
+            DISQUS_REST_NAMESPACE . '/boards/probe',
         );
 
         foreach ( $custom_routes as $custom_route ) {

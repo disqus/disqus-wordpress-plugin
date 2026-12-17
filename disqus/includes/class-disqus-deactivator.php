@@ -30,6 +30,14 @@ class Disqus_Deactivator {
 	 */
 	public static function deactivate() {
 		// TODO: Call Disqus to disable syncing webhooks?
+		// Drop Boards History Mode rules before flush so they are not re-saved while
+		// the plugin is still loaded for this deactivation request.
+		if ( ! class_exists( 'Disqus_Boards' ) ) {
+			require_once plugin_dir_path( __FILE__ ) . 'class-disqus-boards.php';
+		}
+		Disqus_Boards::unregister_rewrite_rules();
+
+		flush_rewrite_rules( false );
 	}
 
 }
